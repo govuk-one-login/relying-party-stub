@@ -77,6 +77,8 @@ public class Oidc {
     private final Optional<OIDCProviderMetadata> alternativeProviderMetadata;
     private final ClientID clientId;
     private final PrivateKeyReader privateKeyReader;
+    private final PrivateKeyReader tokenAuthPrivateKeyReader;
+    private final String tokenAuthKeyIdName;
 
     public Oidc(RPConfig relyingPartyConfig) {
         this.relyingPartyConfig = relyingPartyConfig;
@@ -89,6 +91,15 @@ public class Oidc {
                                         this.loadAlternativeProviderMetadata(
                                                 relyingPartyConfig.opBaseUrl(), altDomain));
         this.privateKeyReader = new PrivateKeyReader(relyingPartyConfig.clientPrivateKey());
+        var tokenAuthKey = relyingPartyConfig.tokenAuthPrivateKey();
+        this.tokenAuthPrivateKeyReader =
+                (tokenAuthKey != null && !tokenAuthKey.isBlank())
+                        ? new PrivateKeyReader(tokenAuthKey)
+                        : this.privateKeyReader;
+        this.tokenAuthKeyIdName =
+                (tokenAuthKey != null && !tokenAuthKey.isBlank())
+                        ? "token_auth_public_key_id"
+                        : "public_key_id";
     }
 
     private OIDCProviderMetadata loadAlternativeProviderMetadata(
@@ -228,7 +239,8 @@ public class Oidc {
                         .claim("client_id", this.clientId)
                         .build();
 
-        return new PrivateKeyJWT(signJwtWithClaims(claims));
+        return new PrivateKeyJWT(
+                signJwtWithClaims(claims, this.tokenAuthPrivateKeyReader, this.tokenAuthKeyIdName));
     }
 
     public AuthenticationRequest buildJarAuthorizeRequest(
@@ -487,19 +499,20 @@ public class Oidc {
     }
 
     private SignedJWT signJwtWithClaims(JWTClaimsSet jwtClaimsSet) {
+        return signJwtWithClaims(jwtClaimsSet, this.privateKeyReader, "public_key_id");
+    }
+
+    private SignedJWT signJwtWithClaims(
+            JWTClaimsSet jwtClaimsSet, PrivateKeyReader keyReader, String keyIdName) {
         JWSHeader header =
                 new JWSHeader.Builder(JWSAlgorithm.RS512)
-                        .keyID(
-                                relyingPartyConfig
-                                        .jwksConfiguration()
-                                        .get("public_key_id")
-                                        .toString())
+                        .keyID(relyingPartyConfig.jwksConfiguration().get(keyIdName).toString())
                         .build();
 
         var signedJWT = new SignedJWT(header, jwtClaimsSet);
 
         try {
-            signedJWT.sign(new RSASSASigner(this.privateKeyReader.get()));
+            signedJWT.sign(new RSASSASigner(keyReader.get()));
         } catch (JOSEException e) {
             LOG.error("Unable to sign secure request object", e);
             throw new RuntimeException("Unable to sign secure request object", e);

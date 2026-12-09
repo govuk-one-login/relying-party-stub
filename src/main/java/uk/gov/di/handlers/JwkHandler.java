@@ -17,19 +17,28 @@ public class JwkHandler {
     private final JWKSet jwkSet;
 
     public JwkHandler(Map<String, Serializable> jwksConfig) {
-        RSAKey key =
-                new RSAKey.Builder((RSAPublicKey) jwksConfig.get("public_key"))
-                        .keyID(jwksConfig.get("public_key_id").toString())
-                        .keyUse(KeyUse.SIGNATURE)
-                        .build();
-
         List<JWK> keys = new ArrayList<>();
         try {
-            keys.add(JWK.parse(key.toString()));
+            keys.add(toJwk(jwksConfig.get("public_key"), jwksConfig.get("public_key_id")));
+            if (jwksConfig.containsKey("token_auth_public_key")) {
+                keys.add(
+                        toJwk(
+                                jwksConfig.get("token_auth_public_key"),
+                                jwksConfig.get("token_auth_public_key_id")));
+            }
             this.jwkSet = new JWKSet(keys);
         } catch (ParseException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private static JWK toJwk(Serializable publicKey, Serializable keyId) throws ParseException {
+        RSAKey key =
+                new RSAKey.Builder((RSAPublicKey) publicKey)
+                        .keyID(keyId.toString())
+                        .keyUse(KeyUse.SIGNATURE)
+                        .build();
+        return JWK.parse(key.toString());
     }
 
     public void handle(Context ctx) {

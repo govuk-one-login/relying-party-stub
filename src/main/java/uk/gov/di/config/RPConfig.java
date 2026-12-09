@@ -3,6 +3,7 @@ package uk.gov.di.config;
 import uk.gov.di.utils.PrivateKeyReader;
 
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -17,9 +18,11 @@ public record RPConfig(
         String opBaseUrl,
         String tokenClientSecret,
         String inheritedIdentityJwtSigningKey,
-        String alternativeBaseUrl) {
+        String alternativeBaseUrl,
+        String tokenAuthPrivateKey) {
 
     private static final String kid = UUID.randomUUID().toString();
+    private static final String tokenAuthKid = UUID.randomUUID().toString();
 
     public String authCallbackUrl() {
         return Configuration.getStubUrl() + "/oidc/authorization-code/callback";
@@ -30,12 +33,18 @@ public record RPConfig(
     }
 
     public Map<String, Serializable> jwksConfiguration() {
-        return Map.of(
-                "client_id",
-                clientId(),
-                "public_key",
-                new PrivateKeyReader(clientPrivateKey()).getPublicKey(),
-                "public_key_id",
-                kid);
+        var config = new HashMap<String, Serializable>();
+        config.put("client_id", clientId());
+        config.put("public_key", new PrivateKeyReader(clientPrivateKey()).getPublicKey());
+        config.put("public_key_id", kid);
+
+        // Optional separate key for private_key_jwt token requests
+        if (tokenAuthPrivateKey() != null && !tokenAuthPrivateKey().isBlank()) {
+            config.put(
+                    "token_auth_public_key",
+                    new PrivateKeyReader(tokenAuthPrivateKey()).getPublicKey());
+            config.put("token_auth_public_key_id", tokenAuthKid);
+        }
+        return config;
     }
 }
