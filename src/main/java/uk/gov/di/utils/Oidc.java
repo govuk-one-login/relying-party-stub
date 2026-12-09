@@ -239,8 +239,13 @@ public class Oidc {
                         .claim("client_id", this.clientId)
                         .build();
 
-        return new PrivateKeyJWT(
-                signJwtWithClaims(claims, this.tokenAuthPrivateKeyReader, this.tokenAuthKeyIdName));
+        var signedJwt =
+                signJwtWithClaims(claims, this.tokenAuthPrivateKeyReader, this.tokenAuthKeyIdName);
+        LOG.info(
+                "Signed private_key_jwt client assertion with kid {}",
+                signedJwt.getHeader().getKeyID());
+
+        return new PrivateKeyJWT(signedJwt);
     }
 
     public AuthenticationRequest buildJarAuthorizeRequest(
@@ -510,6 +515,7 @@ public class Oidc {
                         .build();
 
         var signedJWT = new SignedJWT(header, jwtClaimsSet);
+        LOG.info("Signing JWT with kid {}", header.getKeyID());
 
         try {
             signedJWT.sign(new RSASSASigner(keyReader.get()));
