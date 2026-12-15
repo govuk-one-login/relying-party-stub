@@ -426,15 +426,6 @@ Resources:
       RetentionInDays: 30
       KmsKeyId: !GetAtt KmsKey.Arn
 
-  TaskLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    DependsOn:
-      - TaskLogGroup
-    Properties:
-      LogGroupName: !Sub /aws/ecs/${AWS::StackName}
-      DestinationArn: arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython-2
-      FilterPattern: ""
-
   TaskRole:
     Type: AWS::IAM::Role
     Properties:
@@ -540,15 +531,6 @@ Resources:
       LogGroupName: !Sub /aws/ecs/${AWS::StackName}DocApp
       RetentionInDays: 30
       KmsKeyId: !GetAtt KmsKey.Arn
-
-  DocAppTaskLogGroupSubscriptionFilter:
-    Type: AWS::Logs::SubscriptionFilter
-    DependsOn:
-      - DocAppTaskLogGroup
-    Properties:
-      LogGroupName: !Sub /aws/ecs/${AWS::StackName}DocApp
-      DestinationArn: arn:aws:logs:eu-west-2:885513274347:destination:csls_cw_logs_destination_prodpython-2
-      FilterPattern: ""
 
   TestClientTaskDefinition:
     Type: AWS::ECS::TaskDefinition
